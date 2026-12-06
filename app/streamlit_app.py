@@ -14,6 +14,27 @@ import streamlit as st
 API = os.environ.get("API_URL", "http://localhost:8000")
 ART = Path(os.environ.get("DUBAI_ARTIFACTS", Path(__file__).resolve().parents[1] / "artifacts"))
 
+if API == "inprocess":
+    # Hosts without Docker (Streamlit Community Cloud): run the same FastAPI app inside this
+    # process and call it through its test client, so every request still goes through the API code.
+    from fastapi.testclient import TestClient
+
+    @st.cache_resource
+    def _client():
+        from api.main import app as api_app
+        return TestClient(api_app)
+
+    class _Http:
+        @staticmethod
+        def get(url, timeout=None):
+            return _client().get(url.replace(API, ""))
+
+        @staticmethod
+        def post(url, json=None, timeout=None):
+            return _client().post(url.replace(API, ""), json=json)
+
+    requests = _Http()  # noqa: F811
+
 st.set_page_config(page_title="Dubai home price — MLOps demo", layout="wide")
 st.title("What is a Dubai home worth?")
 
@@ -58,7 +79,7 @@ with tab1:
             "has_parking": parking, "procedure": proc,
             "project_name": None if proj.startswith("(") else proj}
     r = requests.post(f"{API}/predict", json=body, timeout=10)
-    if r.ok:
+    if r.status_code < 400:
         p = r.json()
         k = st.columns(3)
         k[0].metric("Estimated price", f"AED {p['price_aed']:,.0f}")
