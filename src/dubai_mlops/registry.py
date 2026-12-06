@@ -67,6 +67,10 @@ def serving_snapshot_dir(version: str):
     s = reg.get("serving_snapshot")
     if s and s["as_of"] >= meta["cutoff"]:
         for p in (Path(s["path"]), config.ARTIFACTS / "serving" / s["as_of"]):  # absolute, or moved artifacts folder
-            if p.exists():
+            try:
+                found = p.exists()
+            except OSError:  # e.g. a path from another machine we may not even look at
+                found = False
+            if found:
                 return p, s["as_of"]
     return bundle_dir(version) / "snapshot", meta["cutoff"]
