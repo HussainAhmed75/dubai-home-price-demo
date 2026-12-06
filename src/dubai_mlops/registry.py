@@ -65,6 +65,8 @@ def serving_snapshot_dir(version: str):
     reg = read()
     meta = json.loads((bundle_dir(version) / "meta.json").read_text())
     s = reg.get("serving_snapshot")
-    if s and s["as_of"] >= meta["cutoff"] and Path(s["path"]).exists():
-        return Path(s["path"]), s["as_of"]
+    if s and s["as_of"] >= meta["cutoff"]:
+        for p in (Path(s["path"]), config.ARTIFACTS / "serving" / s["as_of"]):  # absolute, or moved artifacts folder
+            if p.exists():
+                return p, s["as_of"]
     return bundle_dir(version) / "snapshot", meta["cutoff"]
